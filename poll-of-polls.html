@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<title>Poll of Polls — Βουλευτικές Εκλογές Κύπρου 2026</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"
+        onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js';"></script>
+<style>
+  :root {
+    --bg:#f7f8fa; --card:#ffffff; --ink:#101424; --muted:#5a6276;
+    --line:#e6e9ef; --accent:#1E5A9C;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.45;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 22px 60px; }
+  header h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  header .subtitle { color: var(--muted); font-size: 14px; margin: 0 0 4px; }
+  header .countdown { color: var(--accent); font-weight: 600; font-size: 14px; margin: 6px 0 0; }
+  .meta-row { display:flex; gap:24px; flex-wrap:wrap; margin-top:10px; font-size:13px; color:var(--muted); }
+  .meta-row strong { color: var(--ink); }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 20px 22px; margin: 18px 0; box-shadow: 0 1px 2px rgba(16, 20, 36, 0.04);
+  }
+  .card h2 { font-size: 17px; margin: 0 0 14px; display:flex; align-items:center; gap:10px; }
+  .card h2 .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); display:inline-block; }
+  .averages-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .avg-tile {
+    border:1px solid var(--line); border-radius:10px; padding:12px 14px;
+    background:#fff; border-left-width:4px;
+  }
+  .avg-tile .name { font-weight:600; font-size:13px; }
+  .avg-tile .val  { font-size:24px; font-weight:700; margin-top:4px; }
+  .avg-tile .delta { font-size:12px; color:var(--muted); margin-top:2px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .chip {
+    border:1px solid var(--line); background:#fff; border-radius:999px;
+    padding:6px 12px; font-size:12px; cursor:pointer; user-select:none;
+    display:inline-flex; align-items:center; gap:6px; transition: all 0.15s;
+  }
+  .chip:hover { border-color:#bbb; }
+  .chip.off { opacity: 0.4; text-decoration: line-through; }
+  .chip .swatch { width:10px; height:10px; border-radius:3px; }
+  .chart-host { position:relative; height: 480px; }
+  table { width:100%; border-collapse: collapse; font-size:12px; }
+  thead th {
+    text-align:left; background:#f0f3f8; color:var(--ink); font-weight:600;
+    padding: 10px 7px; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; white-space: nowrap;
+  }
+  thead th.party-col { text-align:right; }
+  thead th.nonvote-col { text-align:right; background:#fbecec; color:#7a1f24; }
+  tbody td { padding: 8px 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody td.party-cell {
+    text-align:right; font-variant-numeric: tabular-nums; font-weight:500;
+  }
+  tbody tr:hover { background: #fafbfd; }
+  .first { font-weight:700; color: var(--accent); }
+  .second { font-weight:600; }
+  .table-scroll { overflow-x: auto; }
+  .footnote { color: var(--muted); font-size: 12px; margin-top: 10px; line-height:1.5; }
+  .legend-note { font-size:12px; color:var(--muted); margin-top:8px; }
+  .nonvote-cell {
+    color: #7a1f24; background:#fbecec; font-weight:700;
+    text-align:right; font-variant-numeric: tabular-nums;
+  }
+  .year-divider td {
+    background:#eef2f7; font-weight:700; color:var(--accent);
+    text-align:left; padding:6px 8px; font-size:12px; letter-spacing:0.04em;
+  }
+  @media (max-width:640px) {
+    .wrap { padding: 18px 14px 50px; }
+    header h1 { font-size: 21px; }
+    .chart-host { height: 380px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Poll of Polls — Βουλευτικές Εκλογές Κύπρου 2026</h1>
+    <p class="subtitle">Συγκεντρωτική εικόνα δημοσκοπήσεων που δημοσιεύθηκαν από κυπριακά μέσα ενημέρωσης (Μάρτιος 2025 – Μάρτιος 2026).</p>
+    <p class="countdown" id="countdown"></p>
+    <div class="meta-row" id="metarow"></div>
+  </header>
+
+  <section class="card">
+    <h2><span class="dot"></span>Μέσος όρος δημοσκοπήσεων (Poll of Polls)</h2>
+    <div class="averages-grid" id="averages"></div>
+    <p class="legend-note">Ο μέσος όρος υπολογίζεται με βάση τις τιμές πρόθεσης ψήφου (raw, χωρίς αναγωγή) από κάθε δημοσκόπηση όπου το κόμμα εμφανίζεται.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot"></span>Εξέλιξη ποσοστών ανά κόμμα</h2>
+    <div class="controls" id="partyToggles"></div>
+    <div class="chart-host"><canvas id="chart"></canvas></div>
+    <p class="legend-note">Πατήστε στα κόμματα για να ενεργοποιήσετε / απενεργοποιήσετε τη γραμμή. Τα κενά (gaps) σε μια γραμμή σημαίνουν ότι η συγκεκριμένη δημοσκόπηση δεν δημοσίευσε ποσοστό για το κόμμα.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot"></span>Πίνακας όλων των δημοσκοπήσεων</h2>
+    <div class="table-scroll">
+      <table id="polltable"></table>
+    </div>
+    <p class="footnote">
+      <strong>Σημειώσεις:</strong> Όλα τα ποσοστά είναι πρόθεση ψήφου χωρίς αναγωγή (raw), όπως δημοσιεύθηκαν από την κάθε εταιρεία. Τα κενά (—) σημαίνουν ότι το κόμμα/η κατηγορία δεν αναφέρθηκε στη δημοσιευμένη πηγή. <strong>Σύνολο μη-ψήφου</strong> = άθροισμα όσων κατηγοριών (Αναποφάσιστοι, Λευκό/Άκυρο, Δεν θα ψηφίσω/Αποχή, Δεν Απαντώ) δημοσίευσε η κάθε δημοσκόπηση. Όπου το μέσο δημοσίευσε μόνο ποσοστά κομμάτων (χωρίς ξεχωριστή ανάλυση μη-ψήφου), η στήλη εμφανίζεται κενή.
+    </p>
+  </section>
+</div>
+
+<script>
+const DATA = {
+  "election": { "name": "Βουλευτικές Εκλογές Κύπρου 2026", "date": "2026-05-24" },
+  "parties": [
+    {"id":"DISY","name":"ΔΗΣΥ","fullName":"Δημοκρατικός Συναγερμός","color":"#1E5A9C"},
+    {"id":"AKEL","name":"ΑΚΕΛ","fullName":"ΑΚΕΛ","color":"#D32F2F"},
+    {"id":"ALMA","name":"ΑΛΜΑ","fullName":"ΑΛΜΑ (Οδ. Μιχαηλίδη)","color":"#43A047"},
+    {"id":"ELAM","name":"ΕΛΑΜ","fullName":"ΕΛΑΜ","color":"#3D3D3D"},
+    {"id":"AD","name":"Άμεση Δημ.","fullName":"Άμεση Δημοκρατία (Φειδίας)","color":"#0E2A47"},
+    {"id":"DIKO","name":"ΔΗΚΟ","fullName":"ΔΗΚΟ","color":"#FF8F00"},
+    {"id":"EDEK","name":"ΕΔΕΚ","fullName":"ΕΔΕΚ","color":"#E91E63"},
+    {"id":"VOLT","name":"VOLT","fullName":"Volt Κύπρου","color":"#7B1FA2"},
+    {"id":"ECO","name":"Οικολόγοι","fullName":"Κίνημα Οικολόγων","color":"#2E7D32"},
+    {"id":"DIPA","name":"ΔΗΠΑ","fullName":"Δημοκρατική Παράταξη","color":"#FBC02D"}
+  ],
+  "polls": [
+    {"id":"sigma_2503","date":"2025-03","media":"ΣΙΓΜΑ",
+     "results":{"DISY":16.1,"AKEL":14.1,"ELAM":11.3,"DIKO":6.1,"EDEK":1.0,"DIPA":1.0,"ECO":2.0,"VOLT":3.4},
+     "nonvote":39.7},
+
+    {"id":"reporter_2503","date":"2025-03","media":"Reporter",
+     "results":{"DISY":19.0,"AKEL":17.0,"ELAM":13.0,"ALMA":11.0,"DIKO":7.0,"ECO":3.0,"VOLT":3.0,"EDEK":2.0,"DIPA":1.0},
+     "nonvote":21.0},
+
+    {"id":"redwolf_2504","date":"2025-04","media":"Red Wolf",
+     "results":{"DISY":16.0,"AKEL":13.0,"DIKO":6.0,"ELAM":10.0,"EDEK":2.0,"DIPA":1.0,"ECO":3.0,"ALMA":7.0,"VOLT":3.0},
+     "nonvote":37.0},
+
+    {"id":"reporter_2507","date":"2025-07","media":"Reporter",
+     "results":{"DISY":19.0,"AKEL":18.0,"ELAM":13.0,"ALMA":12.0,"DIKO":7.0,"ECO":3.0,"VOLT":3.0,"EDEK":2.0,"DIPA":1.0},
+     "nonvote":19.0},
+
+    {"id":"disy_2507","date":"2025-07","media":"ΔΗΣΥ (Pulse)",
+     "results":{"DISY":15.0,"AKEL":13.0,"ELAM":10.0,"ALMA":10.0,"DIKO":5.0,"VOLT":3.0,"EDEK":3.0,"ECO":2.0,"DIPA":1.0},
+     "nonvote":38.0},
+
+    {"id":"file_2509","date":"2025-09","media":"Φιλελεύθερος",
+     "results":{"AKEL":21.0,"DISY":20.0,"ELAM":14.0,"ALMA":11.0,"DIKO":8.0,"AD":3.0,"ECO":2.0,"VOLT":2.0,"DIPA":1.0,"EDEK":1.0},
+     "nonvote":17.0},
+
+    {"id":"sigma_2510","date":"2025-10","media":"ΣΙΓΜΑ",
+     "results":{"DISY":17.0,"AKEL":16.5,"ELAM":11.0,"ALMA":9.0,"DIKO":6.5,"ECO":2.0,"VOLT":2.0,"EDEK":1.0,"DIPA":1.0},
+     "nonvote":32.0},
+
+    {"id":"reporter_2511","date":"2025-11","media":"Reporter",
+     "results":{"DISY":18.3,"AKEL":17.6,"ELAM":13.4,"ALMA":10.1,"DIKO":7.1,"AD":5.7,"VOLT":3.1,"ECO":2.5,"EDEK":1.9,"DIPA":1.0},
+     "nonvote":17.2},
+
+    {"id":"rik_2511","date":"2025-11","media":"ΡΙΚ",
+     "results":{"DISY":17.0,"AKEL":17.0,"ELAM":11.5,"DIKO":7.5,"ALMA":6.0,"AD":4.5,"EDEK":2.5,"ECO":2.0,"VOLT":1.5,"DIPA":1.0},
+     "nonvote":26.5},
+
+    {"id":"omega_2511","date":"2025-11","media":"OMEGA",
+     "results":{"DISY":16.0,"AKEL":14.0,"ELAM":9.0,"ALMA":7.0,"AD":6.0,"DIKO":6.0,"EDEK":2.0,"ECO":2.0,"VOLT":2.0,"DIPA":1.0},
+     "nonvote":30.0},
+
+    {"id":"kathim_2512","date":"2025-12","media":"Καθημερινή",
+     "results":{"DISY":20.4,"AKEL":19.3,"ELAM":14.2,"ALMA":8.7,"AD":8.0,"DIKO":7.0,"VOLT":2.1,"ECO":2.0,"EDEK":1.8,"DIPA":1.1},
+     "nonvote":13.3},
+
+    {"id":"alpha_2601","date":"2026-01","media":"Alpha",
+     "results":{"DISY":14.3,"AKEL":13.6,"ELAM":10.3,"ALMA":6.6,"AD":6.3,"DIKO":4.9,"VOLT":2.5,"DIPA":1.0,"EDEK":0.9,"ECO":0.6},
+     "nonvote":37.0},
+
+    {"id":"rik_2602","date":"2026-02","media":"ΡΙΚ",
+     "results":{"DISY":17.0,"AKEL":16.0,"ELAM":11.0,"ALMA":9.0,"AD":6.5,"DIKO":6.0,"EDEK":2.5,"ECO":2.5,"VOLT":2.0,"DIPA":1.0},
+     "nonvote":23.5},
+
+    {"id":"politis_2602","date":"2026-02","media":"Πολίτης",
+     "results":{"DISY":17.5,"AKEL":16.1,"ELAM":10.2,"AD":9.1,"ALMA":7.6,"DIKO":6.4,"EDEK":2.0,"VOLT":1.9,"ECO":0.9,"DIPA":0.5},
+     "nonvote":25.6},
+
+    {"id":"sigma_2602","date":"2026-02","media":"ΣΙΓΜΑ",
+     "results":{"AKEL":17.0,"DISY":16.5,"ELAM":11.5,"ALMA":9.5,"DIKO":6.5,"AD":6.0,"VOLT":2.0,"EDEK":2.0,"ECO":1.0,"DIPA":1.0},
+     "nonvote":null},
+
+    {"id":"rik_2603","date":"2026-03","media":"ΡΙΚ",
+     "results":{"DISY":18.0,"AKEL":17.5,"ELAM":12.0,"ALMA":8.5,"AD":7.0,"DIKO":6.5,"VOLT":3.0,"EDEK":2.5,"ECO":2.5,"DIPA":1.0},
+     "nonvote":20.0},
+
+    {"id":"omega_2603","date":"2026-03","media":"OMEGA",
+     "results":{"DISY":17.0,"AKEL":16.0,"ELAM":11.0,"ALMA":8.0,"AD":7.0,"DIKO":7.0,"EDEK":3.0,"VOLT":3.0,"ECO":2.0,"DIPA":1.0},
+     "nonvote":22.0},
+
+    {"id":"politis_2603","date":"2026-03","media":"Πολίτης",
+     "results":{"DISY":16.1,"AKEL":15.9,"ELAM":9.6,"ALMA":8.7,"AD":7.0,"DIKO":6.8,"VOLT":2.4,"EDEK":1.4,"ECO":1.2,"DIPA":0.8},
+     "nonvote":28.5},
+
+    {"id":"sigma_2603","date":"2026-03","media":"ΣΙΓΜΑ",
+     "results":{"DISY":17.0,"AKEL":17.0,"ELAM":11.0,"ALMA":9.0,"DIKO":7.0,"AD":5.0,"VOLT":3.0,"EDEK":2.0,"ECO":1.0,"DIPA":1.0},
+     "nonvote":25.0},
+
+    {"id":"ant1_2603","date":"2026-03","media":"ΑΝΤ1",
+     "results":{"DISY":15.0,"AKEL":14.0,"ELAM":9.0,"DIKO":8.0,"ALMA":7.0,"AD":6.0,"VOLT":3.0,"EDEK":3.0,"ECO":1.0,"DIPA":1.0},
+     "nonvote":31.0},
+
+    {"id":"alpha_2603","date":"2026-03","media":"Alpha",
+     "results":{"DISY":14.6,"AKEL":14.2,"ELAM":9.9,"ALMA":7.4,"AD":6.8,"DIKO":5.4,"VOLT":2.6,"ECO":1.5,"DIPA":1.5,"EDEK":1.4},
+     "nonvote":33.0},
+
+    {"id":"sigma_2604","date":"2026-04","media":"ΣΙΓΜΑ",
+     "results":{"DISY":17.5,"AKEL":17.5,"ELAM":10.5,"ALMA":9.0,"DIKO":7.0,"AD":7.0,"VOLT":3.0,"EDEK":2.0,"DIPA":1.0,"ECO":1.0},
+     "nonvote":22.5},
+
+    {"id":"ant1_2604","date":"2026-04","media":"ΑΝΤ1",
+     "results":{"DISY":17.0,"AKEL":16.0,"ELAM":10.0,"DIKO":9.0,"AD":7.0,"ALMA":6.0,"VOLT":3.0,"EDEK":3.0,"ECO":2.0,"DIPA":1.0},
+     "nonvote":24.0},
+
+    {"id":"alpha_2604","date":"2026-04","media":"Alpha",
+     "results":{"AKEL":15.3,"DISY":15.0,"ELAM":9.8,"AD":7.3,"ALMA":6.4,"DIKO":5.5,"VOLT":3.6,"EDEK":2.3,"ECO":1.8,"DIPA":1.2},
+     "nonvote":29.4}
+  ]
+};
+
+// Sort polls by date
+DATA.polls.sort((a,b) => a.date.localeCompare(b.date));
+const partyMap = Object.fromEntries(DATA.parties.map(p => [p.id, p]));
+
+// Countdown
+const electionDate = new Date(DATA.election.date + "T00:00:00");
+const today = new Date();
+const daysToElection = Math.ceil((electionDate - today) / (1000*60*60*24));
+document.getElementById("countdown").textContent = daysToElection > 0
+  ? `Εκλογές: 24 Μαΐου 2026 — απομένουν ${daysToElection} ημέρες`
+  : `Εκλογές: 24 Μαΐου 2026`;
+
+const polls = DATA.polls;
+const distinctMedia = new Set(polls.map(p=>p.media)).size;
+document.getElementById("metarow").innerHTML = `
+  <div><strong>${polls.length}</strong> δημοσκοπήσεις</div>
+  <div><strong>${distinctMedia}</strong> διαφορετικά μέσα</div>
+  <div>Εύρος: <strong>${formatMonth(polls[0].date)}</strong> έως <strong>${formatMonth(polls[polls.length-1].date)}</strong></div>
+`;
+
+// Averages — overall + last vs prev for delta
+function computeAverages(){
+  const acc = {};
+  for (const p of DATA.parties) acc[p.id] = { sum:0, n:0, last:null, prev:null };
+  for (const poll of polls)
+    for (const p of DATA.parties)
+      if (poll.results[p.id] != null) { acc[p.id].sum += poll.results[p.id]; acc[p.id].n += 1; }
+  for (const p of DATA.parties) {
+    const series = polls.map(q => q.results[p.id]).filter(v => v != null);
+    if (series.length >= 1) acc[p.id].last = series[series.length-1];
+    if (series.length >= 2) acc[p.id].prev = series[series.length-2];
+  }
+  return acc;
+}
+const avgs = computeAverages();
+const avgHost = document.getElementById("averages");
+DATA.parties
+  .filter(p => avgs[p.id].n >= 2)
+  .sort((a,b) => (avgs[b.id].sum/avgs[b.id].n) - (avgs[a.id].sum/avgs[a.id].n))
+  .forEach(p => {
+    const avg = avgs[p.id].sum / avgs[p.id].n;
+    const last = avgs[p.id].last, prev = avgs[p.id].prev;
+    let deltaTxt = "";
+    if (last != null && prev != null) {
+      const d = last - prev;
+      const arrow = d > 0 ? "▲" : d < 0 ? "▼" : "▬";
+      const col = d > 0 ? "#1b8a5a" : d < 0 ? "#b3261e" : "#666";
+      deltaTxt = `<span style="color:${col}">${arrow} ${Math.abs(d).toFixed(1)}μον.</span> από προηγ.`;
+    }
+    avgHost.insertAdjacentHTML("beforeend", `
+      <div class="avg-tile" style="border-left-color:${p.color}">
+        <div class="name" style="color:${p.color}">${p.name}</div>
+        <div class="val">${avg.toFixed(1)}%</div>
+        <div class="delta">${deltaTxt}</div>
+      </div>
+    `);
+  });
+
+// Chart — labels are "media\nMonth Year" ordered chronologically
+const labels = polls.map(p => `${p.media}\n${formatMonth(p.date)}`);
+const datasets = DATA.parties
+  .filter(p => polls.some(q => q.results[p.id] != null))
+  .map(p => ({
+    label: p.name, partyId: p.id,
+    data: polls.map(q => q.results[p.id] != null ? q.results[p.id] : null),
+    borderColor: p.color, backgroundColor: p.color,
+    borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 6,
+    tension: 0.25, spanGaps: true, hidden: false
+  }));
+
+const togHost = document.getElementById("partyToggles");
+datasets.forEach(ds => {
+  const p = partyMap[ds.partyId];
+  const chip = document.createElement("div");
+  chip.className = "chip";
+  chip.innerHTML = `<span class="swatch" style="background:${p.color}"></span>${p.name}`;
+  chip.onclick = () => { ds.hidden = !ds.hidden; chip.classList.toggle("off", ds.hidden); chart.update(); };
+  togHost.appendChild(chip);
+});
+
+const chart = new Chart(document.getElementById("chart"), {
+  type: "line",
+  data: { labels, datasets },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: (items) => {
+            const i = items[0].dataIndex;
+            const p = polls[i];
+            return `${p.media} — ${formatMonth(p.date)}`;
+          },
+          label: (ctx) => ctx.parsed.y == null ? null : `${ctx.dataset.label}: ${ctx.parsed.y}%`
+        }
+      }
+    },
+    scales: {
+      y: { beginAtZero: true, ticks: { callback: v => v + "%" }, grid: { color:"#eef0f4" } },
+      x: { ticks: { font: { size: 10.5 }, autoSkip: false, maxRotation: 45, minRotation: 0 }, grid: { display: false } }
+    }
+  }
+});
+
+// Table
+const visibleParties = DATA.parties.filter(p => polls.some(q => q.results[p.id] != null));
+const tbl = document.getElementById("polltable");
+const thead = document.createElement("thead");
+const trh = document.createElement("tr");
+trh.innerHTML = `<th>Μήνας</th><th>Μέσο</th>`
+  + visibleParties.map(p => `<th class="party-col" style="color:${p.color}">${p.name}</th>`).join("")
+  + `<th class="nonvote-col">Σύνολο μη-ψήφου</th>`;
+thead.appendChild(trh);
+tbl.appendChild(thead);
+
+const tbody = document.createElement("tbody");
+const reversed = polls.slice().reverse();
+let lastYear = null;
+reversed.forEach(poll => {
+  const year = poll.date.slice(0,4);
+  if (year !== lastYear) {
+    const divTr = document.createElement("tr");
+    divTr.className = "year-divider";
+    divTr.innerHTML = `<td colspan="${2 + visibleParties.length + 1}">— ${year} —</td>`;
+    tbody.appendChild(divTr);
+    lastYear = year;
+  }
+  const tr = document.createElement("tr");
+  const sortedRes = Object.entries(poll.results).sort((a,b) => b[1]-a[1]);
+  const firstId = sortedRes[0]?.[0], secondId = sortedRes[1]?.[0];
+  let row = `<td>${formatMonth(poll.date)}</td><td><strong>${poll.media}</strong></td>`;
+  visibleParties.forEach(p => {
+    const v = poll.results[p.id];
+    const cls = "party-cell" + (p.id === firstId ? " first" : p.id === secondId ? " second" : "");
+    row += `<td><span class="${cls}">${v != null ? v.toFixed(1) + "%" : "—"}</span></td>`;
+  });
+  row += `<td class="nonvote-cell">${poll.nonvote != null ? poll.nonvote.toFixed(1) + "%" : "—"}</td>`;
+  tr.innerHTML = row;
+  tbody.appendChild(tr);
+});
+tbl.appendChild(tbody);
+
+function formatMonth(s) {
+  const months = ["Ιαν","Φεβ","Μαρ","Απρ","Μαΐ","Ιουν","Ιουλ","Αυγ","Σεπ","Οκτ","Νοε","Δεκ"];
+  const [y,m] = s.split("-");
+  return `${months[parseInt(m,10)-1]} ${y}`;
+}
+</script>
+</body>
+</html>
